@@ -45,3 +45,26 @@ export const WeatherCondition = {
 } as const
 
 export type WeatherCondition = (typeof WeatherCondition)[keyof typeof WeatherCondition]
+
+// Mirrors api/app/models/workout_type.py's WorkoutCategory(str, enum.Enum).
+export const WorkoutCategory = {
+  Endurance: 'endurance',
+  Strength: 'strength',
+  Mobility: 'mobility',
+  Recovery: 'recovery',
+} as const
+
+export type WorkoutCategory = (typeof WorkoutCategory)[keyof typeof WorkoutCategory]
+
+// Mirrors api/app/models/exercise.py's ExerciseCategory(str, enum.Enum).
+export const ExerciseCategory = {
+  Chest: 'chest',
+  Back: 'back',
+  Shoulders: 'shoulders',
+  Arms: 'arms',
+  Legs: 'legs',
+  Core: 'core',
+  FullBody: 'full_body',
+} as const
+
+export type ExerciseCategory = (typeof ExerciseCategory)[keyof typeof ExerciseCategory]

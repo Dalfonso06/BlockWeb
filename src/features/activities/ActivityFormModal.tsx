@@ -3,9 +3,15 @@ import { FormModal } from '@/components/ui/FormModal'
 import { Select } from '@/components/ui/Select'
 import { ApiError } from '@/api/client'
 import { todayDateKey } from '@/lib/date'
+import { convertToMeters } from '@/lib/distance'
+import { DistanceUnit, WorkoutCategory } from '@/types/enums'
 import { useWorkoutTypes } from '@/features/workout-types/hooks'
 import { useSources } from '@/features/sources/hooks'
+import { useSetEnduranceActivityDetail } from '@/features/endurance-details/hooks'
+import { useCreateStrengthActivityDetail, useCreateStrengthSet } from '@/features/strength-details/hooks'
 import { useCreateActivity } from './hooks'
+import { EnduranceDetailsFields, emptyEnduranceFields, type EnduranceFormFields } from './EnduranceDetailsFields'
+import { StrengthDetailsFields, emptySetRow, type SetRow } from './StrengthDetailsFields'
 
 interface ActivityFormModalProps {
   isOpen: boolean
@@ -20,6 +26,7 @@ function emptyForm() {
     time: '',
     durationMinutes: '',
     notes: '',
+    exerciseId: '',
   }
 }
 
@@ -27,14 +34,27 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
   const { data: workoutTypes } = useWorkoutTypes()
   const { data: sources, isLoading: isLoadingSources } = useSources()
   const createActivity = useCreateActivity()
+  const setEnduranceDetail = useSetEnduranceActivityDetail()
+  const createStrengthDetail = useCreateStrengthActivityDetail()
+  const createStrengthSet = useCreateStrengthSet()
 
   const [form, setForm] = useState(emptyForm)
+  const [enduranceFields, setEnduranceFields] = useState<EnduranceFormFields>(emptyEnduranceFields)
+  const [sets, setSets] = useState<SetRow[]>(() => [emptySetRow()])
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const manualSource = sources?.find((source) => source.key === 'manual') ?? null
+  const selectedWorkoutType = (workoutTypes ?? []).find((type) => type.id === Number(form.workout_type_id)) ?? null
+  const category = selectedWorkoutType?.category ?? null
+  const distanceUnitLabel = selectedWorkoutType?.default_unit ?? DistanceUnit.M
+
+  const isSubmitting =
+    createActivity.isPending || setEnduranceDetail.isPending || createStrengthDetail.isPending || createStrengthSet.isPending
 
   function handleClose() {
     setForm(emptyForm())
+    setEnduranceFields(emptyEnduranceFields())
+    setSets([emptySetRow()])
     setSubmitError(null)
     onClose()
   }
@@ -56,12 +76,54 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
       source_id: manualSource.id,
     }
 
+    let activityId: number
     try {
-      await createActivity.mutateAsync(payload)
-      handleClose()
+      const activity = await createActivity.mutateAsync(payload)
+      activityId = activity.id
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+      return
     }
+
+    try {
+      if (category === WorkoutCategory.Endurance) {
+        const enduranceDetailPayload = {
+          distance_meters: enduranceFields.distance
+            ? convertToMeters(Number(enduranceFields.distance), distanceUnitLabel)
+            : undefined,
+          elevation_gain_meters: enduranceFields.elevationGain ? Number(enduranceFields.elevationGain) : undefined,
+          average_power: enduranceFields.averagePower ? Number(enduranceFields.averagePower) : undefined,
+          max_power: enduranceFields.maxPower ? Number(enduranceFields.maxPower) : undefined,
+          average_cadence: enduranceFields.averageCadence ? Number(enduranceFields.averageCadence) : undefined,
+        }
+        if (Object.values(enduranceDetailPayload).some((value) => value !== undefined)) {
+          await setEnduranceDetail.mutateAsync({ activityId, payload: enduranceDetailPayload })
+        }
+      } else if (category === WorkoutCategory.Strength && form.exerciseId) {
+        const detail = await createStrengthDetail.mutateAsync({
+          activity_id: activityId,
+          exercise_id: Number(form.exerciseId),
+          sequence: 1,
+        })
+
+        const filledSets = sets.filter((set) => set.reps.trim() || set.weight.trim())
+        for (const [index, set] of filledSets.entries()) {
+          await createStrengthSet.mutateAsync({
+            strength_exercise_id: detail.id,
+            set_number: index + 1,
+            reps: set.reps ? Number(set.reps) : undefined,
+            weight: set.weight ? Number(set.weight) : undefined,
+            is_warmup: set.isWarmup,
+          })
+        }
+      }
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'
+      setSubmitError(`Activity logged, but saving the extra details failed: ${message}`)
+      return
+    }
+
+    handleClose()
   }
 
   return (
@@ -70,7 +132,7 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
       onClose={handleClose}
       title="Log Activity"
       onSubmit={handleSubmit}
-      isSubmitting={createActivity.isPending}
+      isSubmitting={isSubmitting}
       submitError={submitError}
       submitLabel="Log"
     >
@@ -152,6 +214,23 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
             className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
           />
         </div>
+
+        {category === WorkoutCategory.Endurance && (
+          <EnduranceDetailsFields
+            fields={enduranceFields}
+            onChange={(patch) => setEnduranceFields((f) => ({ ...f, ...patch }))}
+            unitLabel={distanceUnitLabel}
+          />
+        )}
+
+        {category === WorkoutCategory.Strength && (
+          <StrengthDetailsFields
+            exerciseId={form.exerciseId}
+            onExerciseIdChange={(exerciseId) => setForm({ ...form, exerciseId })}
+            sets={sets}
+            onSetsChange={setSets}
+          />
+        )}
 
         <div className="space-y-1">
           <label htmlFor="activity-notes" className="text-sm">
