@@ -1,7 +1,7 @@
 import { formatMonthDay, formatWeekday } from '@/lib/date'
 import { AddIcon } from '@/icons'
 import { WorkoutSummary } from './WorkoutSummary'
-import type { Workout } from '@/types/models'
+import type { Activity, Workout } from '@/types/models'
 import type { DistanceUnit, WorkoutStatus } from '@/types/enums'
 
 interface DayScheduleRowProps {
@@ -9,12 +9,14 @@ interface DayScheduleRowProps {
   workouts: Workout[]
   workoutTypeNameById: Record<number, string>
   workoutTypeUnitById: Record<number, DistanceUnit | null>
+  activitiesByWorkoutId: Map<number, Activity[]>
   selectedWorkoutId: number | null
   onSelectWorkout: (workout: Workout) => void
   onAddWorkout: (date: string) => void
   onEditWorkout: (workout: Workout) => void
   onDeleteWorkout: (workout: Workout) => void
   onUpdateWorkoutStatus: (workout: Workout, status: WorkoutStatus) => void
+  onLogActivity: (workout: Workout) => void
 }
 
 export function DayScheduleRow({
@@ -22,12 +24,14 @@ export function DayScheduleRow({
   workouts,
   workoutTypeNameById,
   workoutTypeUnitById,
+  activitiesByWorkoutId,
   selectedWorkoutId,
   onSelectWorkout,
   onAddWorkout,
   onEditWorkout,
   onDeleteWorkout,
   onUpdateWorkoutStatus,
+  onLogActivity,
 }: DayScheduleRowProps) {
   return (
     <div className="group flex gap-4 border-b border-neutral-100 px-2 py-3 last:border-b-0 dark:border-neutral-900 dark:hover:bg-neutral-900">
@@ -64,6 +68,8 @@ export function DayScheduleRow({
                   onEdit={() => onEditWorkout(workout)}
                   onDelete={() => onDeleteWorkout(workout)}
                   onUpdateStatus={(status) => onUpdateWorkoutStatus(workout, status)}
+                  onLogActivity={() => onLogActivity(workout)}
+                  activities={activitiesByWorkoutId.get(workout.id) ?? []}
                 />
               ))}
             </div>

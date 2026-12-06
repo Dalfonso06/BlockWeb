@@ -9,7 +9,9 @@ import { DayScheduleRow } from './DayScheduleRow'
 import { WorkoutFormModal } from './WorkoutFormModal'
 import { WeekTypeBreakdown } from './WeekTypeBreakdown'
 import { WeekQuickActions } from './WeekQuickActions'
-import type { TrainingWeek, Workout } from '@/types/models'
+import { ActivityFormModal } from '@/features/activities/ActivityFormModal'
+import { useActivities } from '@/features/activities/hooks'
+import type { Activity, TrainingWeek, Workout } from '@/types/models'
 
 interface WeekScheduleBreakdownProps {
   week: TrainingWeek
@@ -21,11 +23,13 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
   const [workoutModalState, setWorkoutModalState] = useState<WorkoutModalState>(null)
   const [deletingWorkout, setDeletingWorkout] = useState<Workout | null>(null)
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null)
+  const [loggingActivityForWorkout, setLoggingActivityForWorkout] = useState<Workout | null>(null)
 
   const { data: workouts, isLoading: isLoadingWorkouts } = useWorkouts(week.id)
   const { data: workoutTypes, isLoading: isLoadingWorkoutTypes } = useWorkoutTypes()
   const { data: workoutTypeUnits, isLoading: isLoadingWorkoutTypeUnits } = useWorkoutTypeUnits()
   const { data: breakdown, isLoading: isLoadingBreakdown } = useTrainingWeekBreakdown(week.id)
+  const { data: activities, isLoading: isLoadingActivities } = useActivities()
   const deleteWorkout = useDeleteWorkout(week.id)
   const updateWorkoutStatus = useUpdateWorkoutStatus(week.id)
 
@@ -33,7 +37,13 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
     setSelectedWorkoutId(null)
   }, [week.id])
 
-  if (isLoadingWorkouts || isLoadingWorkoutTypes || isLoadingWorkoutTypeUnits || isLoadingBreakdown) {
+  if (
+    isLoadingWorkouts ||
+    isLoadingWorkoutTypes ||
+    isLoadingWorkoutTypeUnits ||
+    isLoadingBreakdown ||
+    isLoadingActivities
+  ) {
     return <p className="text-sm text-neutral-500">Loading…</p>
   }
 
@@ -47,6 +57,17 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
   const workoutTypeUnitByName = Object.fromEntries(
     (workoutTypeUnits ?? []).map((workoutType) => [workoutType.name, workoutType.unit]),
   )
+
+  const activitiesByWorkoutId = new Map<number, Activity[]>()
+  for (const activity of activities ?? []) {
+    if (activity.planned_workout_id == null) continue
+    const existing = activitiesByWorkoutId.get(activity.planned_workout_id)
+    if (existing) {
+      existing.push(activity)
+    } else {
+      activitiesByWorkoutId.set(activity.planned_workout_id, [activity])
+    }
+  }
 
   const workoutsByDate = new Map<string, Workout[]>()
   for (const workout of workouts ?? []) {
@@ -97,12 +118,14 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
                 workouts={workoutsByDate.get(date) ?? []}
                 workoutTypeNameById={workoutTypeNameById}
                 workoutTypeUnitById={workoutTypeUnitById}
+                activitiesByWorkoutId={activitiesByWorkoutId}
                 selectedWorkoutId={selectedWorkoutId}
                 onSelectWorkout={handleSelectWorkout}
                 onAddWorkout={(d) => setWorkoutModalState({ mode: 'add', date: d })}
                 onEditWorkout={(workout) => setWorkoutModalState({ mode: 'edit', workout })}
                 onDeleteWorkout={(workout) => setDeletingWorkout(workout)}
                 onUpdateWorkoutStatus={(workout, status) => updateWorkoutStatus.mutate({ id: workout.id, status })}
+                onLogActivity={(workout) => setLoggingActivityForWorkout(workout)}
               />
             ))}
           </div>
@@ -137,6 +160,13 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
         week={week}
         workout={workoutModalState?.mode === 'edit' ? workoutModalState.workout : null}
         date={workoutModalState?.mode === 'add' ? workoutModalState.date : undefined}
+      />
+
+      <ActivityFormModal
+        key={loggingActivityForWorkout?.id ?? 'closed'}
+        isOpen={loggingActivityForWorkout !== null}
+        onClose={() => setLoggingActivityForWorkout(null)}
+        fromWorkout={loggingActivityForWorkout}
       />
 
       <ConfirmDialog
