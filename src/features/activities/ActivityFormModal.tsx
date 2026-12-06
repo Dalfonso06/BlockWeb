@@ -12,25 +12,27 @@ import { useCreateStrengthActivityDetail, useCreateStrengthSet } from '@/feature
 import { useCreateActivity } from './hooks'
 import { EnduranceDetailsFields, emptyEnduranceFields, type EnduranceFormFields } from './EnduranceDetailsFields'
 import { StrengthDetailsFields, emptySetRow, type SetRow } from './StrengthDetailsFields'
+import type { Workout } from '@/types/models'
 
 interface ActivityFormModalProps {
   isOpen: boolean
   onClose: () => void
+  fromWorkout?: Workout | null
 }
 
-function emptyForm() {
+function emptyForm(fromWorkout?: Workout | null) {
   return {
-    workout_type_id: '',
-    name: '',
-    date: todayDateKey(),
-    time: '',
+    workout_type_id: fromWorkout ? String(fromWorkout.workout_type_id) : '',
+    name: fromWorkout?.title ?? '',
+    date: fromWorkout ? fromWorkout.scheduled_start.slice(0, 10) : todayDateKey(),
+    time: fromWorkout ? fromWorkout.scheduled_start.slice(11, 16) : '',
     durationMinutes: '',
     notes: '',
     exerciseId: '',
   }
 }
 
-export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
+export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: ActivityFormModalProps) {
   const { data: workoutTypes } = useWorkoutTypes()
   const { data: sources, isLoading: isLoadingSources } = useSources()
   const createActivity = useCreateActivity()
@@ -38,7 +40,7 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
   const createStrengthDetail = useCreateStrengthActivityDetail()
   const createStrengthSet = useCreateStrengthSet()
 
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(() => emptyForm(fromWorkout))
   const [enduranceFields, setEnduranceFields] = useState<EnduranceFormFields>(emptyEnduranceFields)
   const [sets, setSets] = useState<SetRow[]>(() => [emptySetRow()])
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -52,7 +54,7 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
     createActivity.isPending || setEnduranceDetail.isPending || createStrengthDetail.isPending || createStrengthSet.isPending
 
   function handleClose() {
-    setForm(emptyForm())
+    setForm(emptyForm(fromWorkout))
     setEnduranceFields(emptyEnduranceFields())
     setSets([emptySetRow()])
     setSubmitError(null)
@@ -69,6 +71,7 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
 
     const payload = {
       workout_type_id: Number(form.workout_type_id),
+      planned_workout_id: fromWorkout?.id ?? null,
       name: form.name.trim() ? form.name.trim() : null,
       started_at: `${form.date}T${form.time}:00`,
       elapsed_duration_seconds: Number(form.durationMinutes) * 60,
@@ -146,6 +149,7 @@ export function ActivityFormModal({ isOpen, onClose }: ActivityFormModalProps) {
             value={form.workout_type_id}
             onChange={(e) => setForm({ ...form, workout_type_id: e.target.value })}
             required
+            disabled={!!fromWorkout}
           >
             <option value="" disabled>
               Select a type

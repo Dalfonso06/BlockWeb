@@ -23,6 +23,7 @@ interface WorkoutSummaryProps {
   onEdit?: () => void
   onDelete?: () => void
   onUpdateStatus?: (status: WorkoutStatus) => void
+  onLogActivity?: (workout: Workout) => void
 }
 
 export function WorkoutSummary({
@@ -34,6 +35,7 @@ export function WorkoutSummary({
   onEdit,
   onDelete,
   onUpdateStatus,
+  onLogActivity,
 }: WorkoutSummaryProps) {
   const distanceLabel = workout.planned_distance != null ? formatDistance(workout.planned_distance, unit) : '—'
   const isCompleted = workout.status === 'completed'
@@ -90,12 +92,13 @@ export function WorkoutSummary({
 
         <div className="flex items-center justify-end gap-4">
           <WorkoutStatusPill status={workout.status} />
-          {(onEdit || onDelete || onUpdateStatus) && (
+          {(onEdit || onDelete || onUpdateStatus || onLogActivity) && (
             <div onClick={(e) => e.stopPropagation()}>
               <ActionMenu
                 label={`Actions for ${workout.title}`}
                 actions={[
                   ...(onEdit ? [{ label: 'Edit', onClick: onEdit }] : []),
+                  ...(onLogActivity ? [{ label: 'Log Activity', onClick: () => onLogActivity(workout) }] : []),
                   ...(onUpdateStatus && workout.status === 'planned'
                     ? [{ label: 'Skip', onClick: () => onUpdateStatus('skipped') }]
                     : []),

@@ -9,6 +9,7 @@ import { DayScheduleRow } from './DayScheduleRow'
 import { WorkoutFormModal } from './WorkoutFormModal'
 import { WeekTypeBreakdown } from './WeekTypeBreakdown'
 import { WeekQuickActions } from './WeekQuickActions'
+import { ActivityFormModal } from '@/features/activities/ActivityFormModal'
 import type { TrainingWeek, Workout } from '@/types/models'
 
 interface WeekScheduleBreakdownProps {
@@ -21,6 +22,7 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
   const [workoutModalState, setWorkoutModalState] = useState<WorkoutModalState>(null)
   const [deletingWorkout, setDeletingWorkout] = useState<Workout | null>(null)
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null)
+  const [loggingActivityForWorkout, setLoggingActivityForWorkout] = useState<Workout | null>(null)
 
   const { data: workouts, isLoading: isLoadingWorkouts } = useWorkouts(week.id)
   const { data: workoutTypes, isLoading: isLoadingWorkoutTypes } = useWorkoutTypes()
@@ -103,6 +105,7 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
                 onEditWorkout={(workout) => setWorkoutModalState({ mode: 'edit', workout })}
                 onDeleteWorkout={(workout) => setDeletingWorkout(workout)}
                 onUpdateWorkoutStatus={(workout, status) => updateWorkoutStatus.mutate({ id: workout.id, status })}
+                onLogActivity={(workout) => setLoggingActivityForWorkout(workout)}
               />
             ))}
           </div>
@@ -137,6 +140,13 @@ export function WeekScheduleBreakdown({ week }: WeekScheduleBreakdownProps) {
         week={week}
         workout={workoutModalState?.mode === 'edit' ? workoutModalState.workout : null}
         date={workoutModalState?.mode === 'add' ? workoutModalState.date : undefined}
+      />
+
+      <ActivityFormModal
+        key={loggingActivityForWorkout?.id ?? 'closed'}
+        isOpen={loggingActivityForWorkout !== null}
+        onClose={() => setLoggingActivityForWorkout(null)}
+        fromWorkout={loggingActivityForWorkout}
       />
 
       <ConfirmDialog

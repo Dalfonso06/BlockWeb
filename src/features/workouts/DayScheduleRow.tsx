@@ -15,6 +15,7 @@ interface DayScheduleRowProps {
   onEditWorkout: (workout: Workout) => void
   onDeleteWorkout: (workout: Workout) => void
   onUpdateWorkoutStatus: (workout: Workout, status: WorkoutStatus) => void
+  onLogActivity: (workout: Workout) => void
 }
 
 export function DayScheduleRow({
@@ -28,6 +29,7 @@ export function DayScheduleRow({
   onEditWorkout,
   onDeleteWorkout,
   onUpdateWorkoutStatus,
+  onLogActivity,
 }: DayScheduleRowProps) {
   return (
     <div className="group flex gap-4 border-b border-neutral-100 px-2 py-3 last:border-b-0 dark:border-neutral-900 dark:hover:bg-neutral-900">
@@ -64,6 +66,7 @@ export function DayScheduleRow({
                   onEdit={() => onEditWorkout(workout)}
                   onDelete={() => onDeleteWorkout(workout)}
                   onUpdateStatus={(status) => onUpdateWorkoutStatus(workout, status)}
+                  onLogActivity={() => onLogActivity(workout)}
                 />
               ))}
             </div>
