@@ -1,10 +1,10 @@
-import { formatTime } from '@/lib/date'
+import { formatDuration, formatTime } from '@/lib/date'
 import { formatDistance } from '@/lib/distance'
 import { ActionMenu } from '@/components/ui/ActionMenu'
-import { CheckIcon, CircleIcon, MinusIcon } from '@/icons'
+import { CheckCircleIcon, CheckIcon, CircleIcon, MinusIcon } from '@/icons'
 import { WorkoutTypeIcon } from '@/features/workout-types/WorkoutTypeIcon'
 import { WorkoutStatusPill } from './WorkoutStatusPill'
-import type { Workout } from '@/types/models'
+import type { Activity, Workout } from '@/types/models'
 import type { DistanceUnit, WorkoutStatus } from '@/types/enums'
 
 const NOTES_PREVIEW_WORD_LIMIT = 10
@@ -24,6 +24,7 @@ interface WorkoutSummaryProps {
   onDelete?: () => void
   onUpdateStatus?: (status: WorkoutStatus) => void
   onLogActivity?: (workout: Workout) => void
+  activities?: Activity[]
 }
 
 export function WorkoutSummary({
@@ -36,6 +37,7 @@ export function WorkoutSummary({
   onDelete,
   onUpdateStatus,
   onLogActivity,
+  activities = [],
 }: WorkoutSummaryProps) {
   const distanceLabel = workout.planned_distance != null ? formatDistance(workout.planned_distance, unit) : '—'
   const isCompleted = workout.status === 'completed'
@@ -44,7 +46,7 @@ export function WorkoutSummary({
   return (
     <div
       onClick={onSelect}
-      className={`rounded-md px-3 py-2 text-sm transition-colors ${
+      className={`group/workout rounded-md px-3 py-2 text-sm transition-colors ${
         isSelected ? 'bg-accent/10' : onSelect ? 'cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800' : ''
       }`}
     >
@@ -112,6 +114,34 @@ export function WorkoutSummary({
           )}
         </div>
       </div>
+
+      {activities.length > 0 && (
+        <div
+          className={`mt-2 divide-y border-t pt-2 pl-26 ${
+            isSelected
+              ? 'divide-neutral-300 border-neutral-300 dark:divide-neutral-700 dark:border-neutral-700'
+              : onSelect
+                ? 'divide-neutral-100 border-neutral-100 group-hover/workout:divide-neutral-900 group-hover/workout:border-neutral-200 dark:divide-neutral-900 dark:border-neutral-900 dark:group-hover/workout:divide-neutral-800 dark:group-hover/workout:border-neutral-700'
+                : 'divide-neutral-100 border-neutral-100 dark:divide-neutral-900 dark:border-neutral-900'
+          }`}
+        >
+          {activities.map((activity) => (
+            <div
+              key={activity.id}
+              className="flex items-center justify-between gap-3 py-1 text-xs text-neutral-500"
+            >
+              <span className="flex items-center gap-1.5">
+                <CheckCircleIcon className="h-3 w-3 shrink-0 text-emerald-500" />
+                {activity.name ?? 'Activity'}
+              </span>
+              <span className="shrink-0">
+                {formatDuration(Math.round(activity.elapsed_duration_seconds / 60))} ·{' '}
+                {formatTime(activity.started_at)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
