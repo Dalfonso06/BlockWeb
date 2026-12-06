@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { FormModal } from '@/components/ui/FormModal'
 import { Select } from '@/components/ui/Select'
 import { ApiError } from '@/api/client'
-import { todayDateKey } from '@/lib/date'
+import { CheckCircleIcon } from '@/icons'
+import { formatMonthDay, formatWeekday, todayDateKey, toDateKey } from '@/lib/date'
 import { convertToMeters } from '@/lib/distance'
-import { DistanceUnit, WorkoutCategory } from '@/types/enums'
+import { DistanceUnit, WorkoutCategory, WorkoutStatus } from '@/types/enums'
 import { useWorkoutTypes } from '@/features/workout-types/hooks'
 import { useSources } from '@/features/sources/hooks'
 import { useSetEnduranceActivityDetail } from '@/features/endurance-details/hooks'
 import { useCreateStrengthActivityDetail, useCreateStrengthSet } from '@/features/strength-details/hooks'
+import { useUpdateWorkoutStatus } from '@/features/workouts/hooks'
 import { useCreateActivity } from './hooks'
 import { EnduranceDetailsFields, emptyEnduranceFields, type EnduranceFormFields } from './EnduranceDetailsFields'
 import { StrengthDetailsFields, emptySetRow, type SetRow } from './StrengthDetailsFields'
@@ -39,6 +41,7 @@ export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: Activ
   const setEnduranceDetail = useSetEnduranceActivityDetail()
   const createStrengthDetail = useCreateStrengthActivityDetail()
   const createStrengthSet = useCreateStrengthSet()
+  const updateWorkoutStatus = useUpdateWorkoutStatus(fromWorkout?.training_week_id ?? -1)
 
   const [form, setForm] = useState(() => emptyForm(fromWorkout))
   const [enduranceFields, setEnduranceFields] = useState<EnduranceFormFields>(emptyEnduranceFields)
@@ -51,7 +54,11 @@ export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: Activ
   const distanceUnitLabel = selectedWorkoutType?.default_unit ?? DistanceUnit.M
 
   const isSubmitting =
-    createActivity.isPending || setEnduranceDetail.isPending || createStrengthDetail.isPending || createStrengthSet.isPending
+    createActivity.isPending ||
+    setEnduranceDetail.isPending ||
+    createStrengthDetail.isPending ||
+    createStrengthSet.isPending ||
+    updateWorkoutStatus.isPending
 
   function handleClose() {
     setForm(emptyForm(fromWorkout))
@@ -61,7 +68,7 @@ export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: Activ
     onClose()
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(markComplete: boolean) {
     setSubmitError(null)
 
     if (!manualSource) {
@@ -126,6 +133,16 @@ export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: Activ
       return
     }
 
+    if (fromWorkout && markComplete) {
+      try {
+        await updateWorkoutStatus.mutateAsync({ id: fromWorkout.id, status: WorkoutStatus.Completed })
+      } catch (err) {
+        const message = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'
+        setSubmitError(`Activity logged, but marking the workout as complete failed: ${message}`)
+        return
+      }
+    }
+
     handleClose()
   }
 
@@ -134,12 +151,29 @@ export function ActivityFormModal({ isOpen, onClose, fromWorkout = null }: Activ
       isOpen={isOpen}
       onClose={handleClose}
       title="Log Activity"
-      onSubmit={handleSubmit}
+      onSubmit={() => handleSubmit(false)}
       isSubmitting={isSubmitting}
       submitError={submitError}
       submitLabel="Log"
+      extraButtons={[
+        {
+          label: 'Log & Complete',
+          icon: CheckCircleIcon,
+          onClick: () => handleSubmit(true),
+          hidden: !fromWorkout,
+        },
+      ]}
     >
       <div className="space-y-4">
+        {fromWorkout && (
+          <p className="text-sm text-neutral-500">
+            Logging for{' '}
+            <span className="font-medium text-neutral-700 dark:text-neutral-300">{fromWorkout.title}</span> ·{' '}
+            {formatWeekday(toDateKey(fromWorkout.scheduled_start))},{' '}
+            {formatMonthDay(toDateKey(fromWorkout.scheduled_start))}
+          </p>
+        )}
+
         <div className="space-y-1">
           <label htmlFor="activity-type" className="text-sm">
             Type
